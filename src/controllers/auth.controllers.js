@@ -57,7 +57,7 @@ const registerUser = asyncHandler(async (req, res) => {
     subject: "Please verify your email",
     mailgenContent: emailVerificationMailgenContent(
       user.username,
-      `${req.protocol}://${req.get("host")}/api/v1/users/verify-email/${unHashedToken}`,
+      `${req.protocol}://${req.get("host")}/api/v1/auth/verify-email/${unHashedToken}`,
     ),
   });
 
@@ -244,8 +244,8 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
       process.env.REFRESH_TOKEN_SECRET,
     );
 
-    if(!decodedToken?._id){
-      throw new ApiError(401, "Invalid refresh token")
+    if (!decodedToken?._id) {
+      throw new ApiError(401, "Invalid refresh token");
     }
 
     const user = await User.findById(decodedToken._id);

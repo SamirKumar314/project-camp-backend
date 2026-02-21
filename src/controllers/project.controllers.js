@@ -17,7 +17,7 @@ const getProject = asyncHandler(async (req, res) => {
     {
       $lookup: {
         from: "projects",
-        localField: "projects",
+        localField: "project",
         foreignField: "_id",
         as: "projects",
         pipeline: [
@@ -25,7 +25,7 @@ const getProject = asyncHandler(async (req, res) => {
             $lookup: {
               from: "projectmembers",
               localField: "_id",
-              foreignField: "projects",
+              foreignField: "project",
               as: "projectmembers",
             },
           },
@@ -40,11 +40,11 @@ const getProject = asyncHandler(async (req, res) => {
       },
     },
     {
-      $unwind: "$project",
+      $unwind: "$projects",
     },
     {
       $project: {
-        project: {
+        projects: {
           _id: 1,
           name: 1,
           description: 1,
@@ -123,17 +123,35 @@ const deleteProject = asyncHandler(async (req, res) => {
 
   const project = await Project.findByIdAndDelete(projectId);
 
+  //removes all members of the project
+  const projectMembers = await ProjectMember.deleteMany({ project: projectId });
+
   if (!project) {
     throw new ApiError(404, "Project not found");
   }
+
+  if (!projectMembers) {
+    throw new ApiError(404, "Project members not found");
+  }
+
   return res
     .status(200)
-    .json(new ApiResponse(200, project, "Project deleted successfully"));
+    .json(
+      new ApiResponse(
+        200,
+        { project, projectMembers },
+        "Project deleted successfully",
+      ),
+    );
 });
 
 const addMembersToProject = asyncHandler(async (req, res) => {
   const { email, role } = req.body;
   const { projectId } = req.params;
+
+  if (!AvailableUserRole.includes(role)) {
+    throw new ApiError(400, "Please enter a valid role");
+  }
 
   const user = await User.findOne({ email });
 
@@ -141,7 +159,7 @@ const addMembersToProject = asyncHandler(async (req, res) => {
     throw new ApiError(404, "User does not exist");
   }
 
-  await ProjectMember.findByIdAndUpdate(
+  await ProjectMember.findOneAndUpdate(
     {
       user: new mongoose.Types.ObjectId(user._id),
       project: new mongoose.Types.ObjectId(projectId),
